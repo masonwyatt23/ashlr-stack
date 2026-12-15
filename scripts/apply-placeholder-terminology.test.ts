@@ -68,6 +68,23 @@ describe("apply placeholder terminology", () => {
     expect(history).toContain("Current wiring reads names with `phantom list --json`");
   });
 
+  test("setup instructions keep the placeholder out of current commands", () => {
+    const guidance = doc
+      .replace(/\s+/g, " ")
+      .replace("the historical `TODO_STACK_APPLY` placeholder", "")
+      .replace(
+        "| `TODO_STACK_APPLY` | A literal dummy value that old wiring attempted to add for each declared secret: first `phantom add <KEY> TODO_STACK_APPLY --rotate`, then `phantom add <KEY> TODO_STACK_APPLY`.",
+        "",
+      )
+      .replace(
+        "Historically, wiring attempted `phantom add <KEY> TODO_STACK_APPLY --rotate`, then retried without `--rotate` for each declared secret.",
+        "",
+      );
+
+    expect(guidance).not.toContain("TODO_STACK_APPLY");
+    expect(guidance).toContain("`phantom add <NAME>` in a trusted terminal");
+  });
+
   test("both changelogs record the history and removal described by the glossary", () => {
     for (const changelog of changelogs) {
       const initial = changelog.split("## 0.1.0 — 2026-04-19")[1];
