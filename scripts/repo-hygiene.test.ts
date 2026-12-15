@@ -189,7 +189,10 @@ test("CLI counts code markers without counting markers in non-code files", async
       for (const file of ["config.json", "script.py", "script.sh", "source.ts.md", "NOTES"]) {
         await writeFile(join(repo, file), "TODO: excluded\nFIXME: excluded\nXXX: excluded\nHACK: excluded\n");
       }
-      if (name === "mixed") await writeFile(join(repo, "source.ts"), "// FIXME: code marker\nconst TODO_suffix = 1;\n");
+      if (name === "mixed") {
+        await writeFile(join(repo, "source.ts"), "// FIXME: code marker\nconst TODO_suffix = 1;\n");
+        await writeFile(join(repo, "notes.txt"), "TODO: update the notes\n");
+      }
       if (name === "spaced-filename") {
         await writeFile(join(repo, "source with spaces.ts"), "// TODO: standalone marker\n// TODO another marker\nconst TODO_suffix = 1;\n");
         await writeFile(join(repo, "other.js"), "// TODO\nconst MYTODOS = 1;\n");
@@ -197,6 +200,8 @@ test("CLI counts code markers without counting markers in non-code files", async
       expect(spawnSync("git", ["-C", repo, "add", "."]).status).toBe(0);
       if (name === "spaced-filename") await writeFile(join(repo, "untracked.ts"), "// TODO: untracked\n");
     }
+    // The tracked text file would add one marker if the CLI included it in the grep.
+    await expect(gitGrepCount(join(root, "mixed"), TODO_MARKER_PATTERN, ["notes.txt"])).resolves.toBe(1);
     const gh = join(bin, "gh");
     await writeFile(gh, "#!/bin/sh\necho public\n");
     await chmod(gh, 0o755);
