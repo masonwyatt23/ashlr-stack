@@ -8,11 +8,14 @@ describe("generated webhook verification reminder", () => {
     ["supabase", "Supabase's documented webhook scheme"],
     ["github", "x-hub-signature-256"],
     ["other", "provider's documented signature scheme"],
-  ])("tells the reader how to begin verification for %s", (provider, hint) => {
+  ])("warns that the %s payload is unverified and explains how to verify it", (provider, hint) => {
     const stub = webhookStubFor(provider);
+    const prose = stub.replace(/^[\t /]+/gm, "").replace(/\s+/g, " ");
 
     expect(stub).toContain("Implement verification first");
     expect(stub).toContain("signature verification is NOT implemented here");
+    expect(prose).toContain("`body` is unauthenticated, attacker-controlled input");
+    expect(prose).not.toMatch(/\b(?:body|payload)`? is (?:now )?authenticated\b/i);
     expect(stub).toContain(hint);
     expect(stub).toContain("reject missing or invalid signatures");
   });
