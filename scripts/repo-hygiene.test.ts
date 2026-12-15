@@ -289,7 +289,20 @@ test("CLI counts a HACK marker in an eligible code file toward the TODO count", 
   }
 });
 
-test("CLI counts each supported marker in a tracked source file", async () => {
+test.each([
+  {
+    name: "CLI counts each supported marker in a tracked source file",
+    filename: "source.ts",
+    source: "// TODO: one\n// FIXME: two\n// XXX: three\n// HACK: four\n",
+    expectedCount: 4,
+  },
+  {
+    name: "CLI reports two TODO marker lines in a tracked Rust file",
+    filename: "lib.rs",
+    source: "// TODO: handle empty input\npub fn answer() -> u32 { 42 }\n// TODO: document the return value\n",
+    expectedCount: 2,
+  },
+])("$name", async ({ filename, source, expectedCount }) => {
   const { chmod, mkdir, mkdtemp, rm, writeFile } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
@@ -302,8 +315,8 @@ test("CLI counts each supported marker in a tracked source file", async () => {
     await mkdir(bin);
     await mkdir(repo, { recursive: true });
     expect(spawnSync("git", ["init", "-q", repo]).status).toBe(0);
-    await writeFile(join(repo, "source.ts"), "// TODO: one\n// FIXME: two\n// XXX: three\n// HACK: four\n");
-    expect(spawnSync("git", ["-C", repo, "add", "source.ts"]).status).toBe(0);
+    await writeFile(join(repo, filename), source);
+    expect(spawnSync("git", ["-C", repo, "add", filename]).status).toBe(0);
     const gh = join(bin, "gh");
     await writeFile(gh, "#!/bin/sh\necho public\n");
     await chmod(gh, 0o755);
@@ -314,7 +327,7 @@ test("CLI counts each supported marker in a tracked source file", async () => {
     expect(result.status).toBe(0);
     const json = JSON.parse(result.stdout);
     expect(json.repos).toHaveLength(1);
-    expect(json.repos[0].deadCode.todoFixmeCount).toBe(4);
+    expect(json.repos[0].deadCode.todoFixmeCount).toBe(expectedCount);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
