@@ -785,6 +785,18 @@ describe("Phantom wire example boundaries", () => {
 
 // Folded in from the former docs/phantom-wire-example-review.md test.
 describe("Phantom wire example review questions", () => {
+  it("states that signature verification is unimplemented and makes no claim that the example is verified", () => {
+    const review = doc.split("\n## Review questions\n")[1]?.split("\n## ")[0];
+    expect(review?.replace(/\*\*/g, "").replace(/\s+/g, " ")).toContain(
+      "signature verification is not implemented",
+    );
+
+    const guide = doc.replace(/[*_`]/g, "").replace(/\s+/g, " ");
+    expect(guide).not.toMatch(/\bis (?:a |the )(?:fully )?verified (?:Stripe |webhook )?(?:example|stub|handler)\b/i);
+    expect(guide).not.toMatch(/\b(?:example|stub|handler) (?:is|has been) (?:fully )?verified\b/i);
+    expect(guide).not.toMatch(/\bsignature verification is (?:fully )?implemented\b/i);
+  });
+
   it("identifies webhook signature verification as an open question before deployment", () => {
     const openQuestion = doc
       .split("\n\n**Open verification question.** ")[1]
