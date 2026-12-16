@@ -47,9 +47,9 @@
       "dependencies": {
         "@ashlr/stack": "workspace:*",
         "@ashlr/stack-core": "workspace:*",
-        "@modelcontextprotocol/sdk": "^1.0.0",
       },
       "devDependencies": {
+        "@modelcontextprotocol/sdk": "^1.0.0",
         "@types/bun": "latest",
         "typescript": "^5.7.0",
       },

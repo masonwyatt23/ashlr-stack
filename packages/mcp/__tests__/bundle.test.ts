@@ -7,6 +7,7 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { spawn, spawnSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
+import { builtinModules } from "node:module";
 import { join } from "node:path";
 import { AjvJsonSchemaValidator, NoJsonSchemaValidator } from "../src/no-schema-validator.ts";
 
@@ -27,6 +28,25 @@ describe("dist/server.js", () => {
     expect(bundle).not.toMatch(/\bajv\b/i);
     expect(bundle).not.toContain("fast-uri");
     expect(bundle).toContain("class NoJsonSchemaValidator");
+  });
+
+  test("is self-contained, so the bundled SDK is not a runtime dependency", () => {
+    // `npx ashlr-stack-mcp` installs `dependencies`. The SDK pulls in express,
+    // hono, jose and about 100 packages that a bundled server never loads.
+    const bundle = readFileSync(bundlePath, "utf8");
+    const specifiers = [
+      ...bundle.matchAll(/^\s*(?:import\s[^"']*from|export\s[^"']*from)\s*["']([^"']+)["']/gm),
+      ...bundle.matchAll(/\b(?:import|require)\(\s*["']([^"']+)["']\s*\)/g),
+    ].map((m) => m[1] as string);
+    const builtins = new Set(builtinModules);
+    const external = specifiers.filter(
+      (s) => !s.startsWith("node:") && !s.startsWith(".") && !builtins.has(s.split("/")[0] as string),
+    );
+    expect(external).toEqual([]);
+    const pkg = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8")) as {
+      dependencies: Record<string, string>;
+    };
+    expect(Object.keys(pkg.dependencies)).not.toContain("@modelcontextprotocol/sdk");
   });
 
   test("answers initialize and tools/list under node", async () => {
