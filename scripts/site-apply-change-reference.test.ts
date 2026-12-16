@@ -1,8 +1,10 @@
 import { expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { marked } from "marked";
 
 const root = join(import.meta.dir, "..");
 const docPath = join(root, "docs/site-apply-change-reference.md");
@@ -172,9 +174,18 @@ test("the documented commands locate the apply bullets and compare the copies", 
   }
 });
 
-test("reference links resolve", () => {
-  for (const match of rawDoc.matchAll(/\]\(([^)\s]+)\)/g)) {
-    const target = match[1].split("#")[0];
-    expect(existsSync(resolve(dirname(docPath), target)), `broken link: ${match[1]}`).toBe(true);
-  }
+test("relative Markdown links in the reference resolve to files offline", () => {
+  const destinations: string[] = [];
+  marked.walkTokens(marked.lexer(rawDoc), (token) => {
+    if (token.type === "link" && token.href && !/^(?:[a-z][a-z\d+.-]*:|[/#?])/i.test(token.href)) {
+      destinations.push(token.href);
+    }
+  });
+
+  expect(destinations.length).toBeGreaterThan(0);
+  const documentUrl = pathToFileURL(docPath);
+  const broken = destinations.filter(
+    (target) => !statSync(new URL(target, documentUrl), { throwIfNoEntry: false })?.isFile(),
+  );
+  expect(broken).toEqual([]);
 });
