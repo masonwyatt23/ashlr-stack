@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { isAbsolute, join, relative, sep } from "node:path";
+import { pathToFileURL } from "node:url";
+import { marked } from "marked";
 
 const root = join(import.meta.dir, "..");
 const docPath = join(root, "docs/apply-changelog-reader-guide.md");
@@ -54,8 +56,23 @@ test("the changelogs are identical and the guide's claims match the entries", ()
 });
 
 test("links resolve and the verify commands name real paths", () => {
-  for (const match of doc.matchAll(/\]\(([^)#]+)(?:#[^)]*)?\)/g)) {
-    expect(existsSync(join(dirname(docPath), match[1])), `broken link: ${match[1]}`).toBe(true);
+  const docUrl = pathToFileURL(docPath);
+  const repoRoot = realpathSync(root);
+  const targets = new Set<string>();
+  marked.walkTokens(marked.lexer(doc), (token) => {
+    if (token.type === "link" && token.href && !/^(?:[a-z][a-z\d+.-]*:|[/\\#?])/i.test(token.href)) {
+      targets.add(token.href);
+    }
+  });
+  expect(targets.size).toBeGreaterThan(0);
+  for (const target of targets) {
+    const file = new URL(target, docUrl);
+    expect(statSync(file, { throwIfNoEntry: false })?.isFile(), `missing file: ${target}`).toBe(true);
+    const path = relative(repoRoot, realpathSync(file));
+    expect(
+      !isAbsolute(path) && path !== ".." && !path.startsWith(`..${sep}`),
+      `link leaves repository: ${target}`,
+    ).toBe(true);
   }
   expect(doc).toContain("diff -u CHANGELOG.md packages/site/src/data/CHANGELOG.md");
   expect(existsSync(join(root, "packages/site/tests/changelog.test.ts"))).toBe(true);
