@@ -1,9 +1,12 @@
 import { expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { readFileSync, realpathSync, statSync } from "node:fs";
+import { isAbsolute, join, relative, sep } from "node:path";
+import { pathToFileURL } from "node:url";
+import { marked } from "marked";
 
 const root = join(import.meta.dir, "..");
 const docPath = join(root, "docs/changelog-placeholder-timeline.md");
+const docUrl = pathToFileURL(docPath);
 const doc = readFileSync(docPath, "utf8");
 const timeline = doc.split(/^## Timeline\s*$/m)[1]?.split(/^## /m)[0] ?? "";
 const changelog = readFileSync(join(root, "CHANGELOG.md"), "utf8");
@@ -99,12 +102,107 @@ test("every changelog heading cited in the doc exists in both changelogs", () =>
   }
 });
 
-test("every relative link in the doc resolves to a file", () => {
-  for (const match of doc.matchAll(/\]\(([^)\s]+)\)/g)) {
-    const target = match[1].split("#")[0];
-    if (target === "" || /^[a-z]+:/.test(target)) continue;
-    expect(existsSync(resolve(dirname(docPath), target)), `broken link: ${match[1]}`).toBe(true);
+function headingAnchors(markdown: string): Set<string> {
+  const anchors = new Set<string>();
+  const parser = new marked.Parser();
+  marked.walkTokens(marked.lexer(markdown), (token) => {
+    if (token.type !== "heading") return;
+    const heading = token.tokens ? parser.parseInline(token.tokens, parser.textRenderer) : token.text;
+    const base = heading.toLowerCase().replace(/[^\p{L}\p{M}\p{N}_ -]/gu, "").replace(/ /g, "-");
+    let slug = base;
+    for (let suffix = 1; anchors.has(slug); suffix++) slug = `${base}-${suffix}`;
+    anchors.add(slug);
+  });
+  return anchors;
+}
+
+function checkLocalLinks(markdown: string): { targets: string[]; broken: string[] } {
+  const targets: string[] = [];
+  marked.walkTokens(marked.lexer(markdown), (token) => {
+    if (
+      (token.type === "link" || token.type === "image") &&
+      !/^(?:[a-z][a-z\d+.-]*:|[/\\])/i.test(token.href)
+    ) {
+      targets.push(token.href);
+    }
+  });
+
+  const broken: string[] = [];
+  const repo = realpathSync(root);
+  const anchorsByFile = new Map<string, Set<string>>();
+  for (const target of targets) {
+    const url = new URL(target, docUrl);
+    if (!statSync(url, { throwIfNoEntry: false })?.isFile()) {
+      broken.push(`missing file: ${target}`);
+      continue;
+    }
+    const file = realpathSync(url);
+    const path = relative(repo, file);
+    if (isAbsolute(path) || path === ".." || path.startsWith(`..${sep}`)) {
+      broken.push(`outside repository: ${target}`);
+      continue;
+    }
+    if (!url.hash) continue;
+    let anchors = anchorsByFile.get(file);
+    if (!anchors) {
+      anchors = headingAnchors(readFileSync(file, "utf8"));
+      anchorsByFile.set(file, anchors);
+    }
+    if (!anchors.has(decodeURIComponent(url.hash.slice(1)))) {
+      broken.push(`missing heading: ${target}`);
+    }
   }
+  return { targets, broken };
+}
+
+test("every relative link in the doc resolves to a file and every fragment names a heading", () => {
+  const { targets, broken } = checkLocalLinks(doc);
+  expect(targets.length).toBeGreaterThan(0);
+  expect(broken).toEqual([]);
+});
+
+test("the timeline's offline link check detects missing files and fragments", () => {
+  const fixture = [
+    "[Release][release]",
+    "[Timeline](#%74imeline)",
+    "[Observation](apply-observation.md#1-read-the-apply-output)",
+    "[Missing file](missing-timeline-fixture.md)",
+    "[Directory](../docs/)",
+    "[Missing release](../CHANGELOG.md#missing-heading)",
+    "[Missing sibling heading][missing]",
+    "[Missing same-page heading](#missing-heading)",
+    "[External](https://example.invalid/missing.md)",
+    "`[Code](missing.md)`",
+    "",
+    "[release]: ../CHANGELOG.md?view=source#021-2026-10-16",
+    "[missing]: apply-observation.md#missing-heading",
+  ].join("\n");
+
+  expect(checkLocalLinks(fixture)).toEqual({
+    targets: [
+      "../CHANGELOG.md?view=source#021-2026-10-16",
+      "#%74imeline",
+      "apply-observation.md#1-read-the-apply-output",
+      "missing-timeline-fixture.md",
+      "../docs/",
+      "../CHANGELOG.md#missing-heading",
+      "apply-observation.md#missing-heading",
+      "#missing-heading",
+    ],
+    broken: [
+      "missing file: missing-timeline-fixture.md",
+      "missing file: ../docs/",
+      "missing heading: ../CHANGELOG.md#missing-heading",
+      "missing heading: apply-observation.md#missing-heading",
+      "missing heading: #missing-heading",
+    ],
+  });
+});
+
+test("heading fragments distinguish repeated headings and ignore fenced code", () => {
+  expect(headingAnchors("## Example\n\n```md\n## Fake\n```\n\n## Example\n")).toEqual(
+    new Set(["example", "example-1"]),
+  );
 });
 
 test("timeline lists 0.1.0 before 0.2.1", () => {

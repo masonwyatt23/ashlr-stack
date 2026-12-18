@@ -18,8 +18,8 @@ The changelog exists in two places, kept identical by the site's
 The entry is the first bullet of `### Bug fixes` under
 `## 0.2.1 (2026-10-16)`, in both copies of the changelog:
 
-- [CHANGELOG.md — 0.2.1 → Bug fixes](../CHANGELOG.md)
-- [packages/site/src/data/CHANGELOG.md — 0.2.1 → Bug fixes](../packages/site/src/data/CHANGELOG.md)
+- [CHANGELOG.md — 0.2.1 → Bug fixes](../CHANGELOG.md#021-2026-10-16)
+- [packages/site/src/data/CHANGELOG.md — 0.2.1 → Bug fixes](../packages/site/src/data/CHANGELOG.md#021-2026-10-16)
 
 It is titled **`stack apply` stops attempting to write placeholder
 secrets.** and records, in part:
