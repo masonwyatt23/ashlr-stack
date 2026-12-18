@@ -812,13 +812,17 @@ test.skipIf(process.platform === "win32")(
   30000,
 ); // Seven CLI subprocesses include root help, which loads every command.
 
-test("an unmarked TAP failure in a job log is included in the reported failures", async () => {
+test("unmarked TAP failures in a job log retain their output order", async () => {
   const tap = [
     "TAP version 13",
     "not ok 1 - expected failure # TODO",
     "not ok 2 - flaky # SKIP",
     "not ok 3 - handles TODO items",
+    "not ok 4 - detects invalid signatures",
+    "1..4",
   ].join("\n");
+  expect(failingTests(tap)).toEqual(["handles TODO items", "detects invalid signatures"]);
+  expect(firstFailingTest(tap)).toBe("handles TODO items");
   const report = await collectFleetReds(async (args, signal) =>
     args.includes("--job") ? tap : client(args, signal),
   );
