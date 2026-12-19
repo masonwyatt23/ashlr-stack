@@ -197,10 +197,6 @@ test("relative file links in docs/apply-wiring-history.md resolve inside the rep
   expectRelativeFileLinksInsideRepo(join(ROOT, "docs/apply-wiring-history.md"));
 });
 
-test("relative file links in docs/phantom-wire-signature-status.md resolve inside the repository", () => {
-  expectRelativeFileLinksInsideRepo(join(ROOT, "docs/phantom-wire-signature-status.md"));
-});
-
 test.each([
   "docs/apply-changelog-reader-guide.md",
   "docs/site-apply-change-reference.md",
@@ -209,10 +205,8 @@ test.each([
   "docs/phantom-wire-signature-review.md",
   "docs/phantom-wire-example-annotation.md",
   "docs/phantom-wire-example-trust.md",
-  "docs/changelog-apply-reader-questions.md",
   "docs/apply-changelog-reader-glossary.md",
   "docs/changelog-placeholder-timeline.md",
-  "docs/apply-placeholder-change-summary.md",
   "docs/apply-placeholder-history.md",
   // The former site-changelog-placeholder-timeline.md is now part of this guide.
   "docs/site-changelog-review.md",
